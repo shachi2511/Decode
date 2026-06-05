@@ -1,0 +1,857 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Decode — Technical Jargon in Plain English</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600&family=Epilogue:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg: #0c0c0e;
+  --surface: #141416;
+  --surface2: #1c1c20;
+  --surface3: #242428;
+  --border: #2a2a30;
+  --border2: #3a3a42;
+  --text: #e8e8f0;
+  --muted: #6b6b7a;
+  --accent: #00d4aa;
+  --accent2: #00b896;
+  --accent-dim: #00d4aa18;
+  --red: #ff5555;
+  --yellow: #f0c040;
+  --blue: #5599ff;
+  --font-mono: 'JetBrains Mono', monospace;
+  --font-body: 'Epilogue', sans-serif;
+}
+
+html { scroll-behavior: smooth; }
+body { background: var(--bg); color: var(--text); font-family: var(--font-body); min-height: 100vh; overflow-x: hidden; }
+
+/* scan line effect */
+body::before {
+  content: '';
+  position: fixed; inset: 0;
+  background: repeating-linear-gradient(0deg, transparent, transparent 2px, #ffffff03 2px, #ffffff03 4px);
+  pointer-events: none; z-index: 1000;
+}
+
+/* ── LAYOUT ── */
+.app { max-width: 900px; margin: 0 auto; padding: 0 24px; }
+
+/* ── HEADER ── */
+header {
+  padding: 40px 0 32px;
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between;
+}
+
+.logo {
+  display: flex; align-items: center; gap: 14px;
+}
+
+.logo-icon {
+  width: 40px; height: 40px;
+  background: var(--accent-dim);
+  border: 1px solid var(--accent);
+  border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--font-mono);
+  font-size: 18px; font-weight: 600;
+  color: var(--accent);
+}
+
+.logo-text {
+  font-family: var(--font-mono);
+  font-size: 20px; font-weight: 600;
+  color: var(--text);
+  letter-spacing: -0.5px;
+}
+
+.logo-version {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--muted);
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  padding: 3px 8px;
+  border-radius: 4px;
+  margin-left: 8px;
+}
+
+.header-tag {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--muted);
+  letter-spacing: 1px;
+}
+
+/* ── HERO ── */
+.hero {
+  padding: 64px 0 48px;
+  text-align: center;
+}
+
+.hero-label {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--accent);
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  margin-bottom: 20px;
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+}
+
+.hero-label::before, .hero-label::after {
+  content: '';
+  width: 32px; height: 1px;
+  background: var(--accent);
+  opacity: 0.4;
+}
+
+.hero-title {
+  font-family: var(--font-body);
+  font-size: clamp(42px, 7vw, 72px);
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -2px;
+  margin-bottom: 16px;
+  color: var(--text);
+}
+
+.hero-title .accent { color: var(--accent); }
+
+.hero-sub {
+  font-size: 16px;
+  font-weight: 300;
+  color: var(--muted);
+  line-height: 1.7;
+  max-width: 520px;
+  margin: 0 auto 48px;
+}
+
+/* ── INPUT SECTION ── */
+.input-section {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  overflow: hidden;
+  margin-bottom: 32px;
+}
+
+.input-tabs {
+  display: flex;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface2);
+}
+
+.input-tab {
+  padding: 14px 24px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+  cursor: pointer;
+  border: none;
+  background: transparent;
+  transition: all 0.15s;
+  letter-spacing: 0.5px;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+}
+
+.input-tab:hover { color: var(--text); }
+.input-tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+.input-panel { display: none; padding: 24px; }
+.input-panel.active { display: block; }
+
+.input-label {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--muted);
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  margin-bottom: 10px;
+  display: block;
+}
+
+textarea {
+  width: 100%;
+  min-height: 180px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 16px;
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.7;
+  resize: vertical;
+  outline: none;
+  transition: border-color 0.15s;
+}
+
+textarea:focus { border-color: var(--accent); }
+textarea::placeholder { color: var(--muted); }
+
+.question-input {
+  width: 100%;
+  margin-top: 14px;
+  padding: 12px 16px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 14px;
+  outline: none;
+  transition: border-color 0.15s;
+}
+
+.question-input:focus { border-color: var(--accent); }
+.question-input::placeholder { color: var(--muted); }
+
+/* drop zone */
+.drop-zone {
+  border: 1.5px dashed var(--border2);
+  border-radius: 12px;
+  padding: 48px 32px;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.2s;
+  position: relative;
+  overflow: hidden;
+  background: var(--surface2);
+}
+
+.drop-zone:hover, .drop-zone.dragover {
+  border-color: var(--accent);
+  background: var(--accent-dim);
+}
+
+.drop-zone input[type=file] { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.drop-icon { font-size: 36px; margin-bottom: 12px; opacity: 0.6; }
+.drop-text { font-family: var(--font-mono); font-size: 13px; color: var(--muted); line-height: 1.6; }
+.drop-text strong { color: var(--accent); }
+.drop-filename {
+  margin-top: 12px; padding: 8px 14px;
+  background: var(--surface3); border: 1px solid var(--accent);
+  border-radius: 6px; font-family: var(--font-mono);
+  font-size: 12px; color: var(--accent); display: none;
+}
+
+.input-actions {
+  display: flex; align-items: center; gap: 12px;
+  padding: 16px 24px;
+  border-top: 1px solid var(--border);
+  background: var(--surface2);
+}
+
+.decode-btn {
+  padding: 12px 28px;
+  background: var(--accent);
+  color: #0c0c0e;
+  border: none;
+  border-radius: 8px;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s;
+  letter-spacing: 0.5px;
+  display: flex; align-items: center; gap: 8px;
+}
+
+.decode-btn:hover { background: var(--accent2); transform: translateY(-1px); }
+.decode-btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+.char-count {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--muted);
+  margin-left: auto;
+}
+
+/* examples */
+.examples-row {
+  display: flex; gap: 8px; flex-wrap: wrap;
+  margin-bottom: 32px;
+}
+
+.example-chip {
+  padding: 7px 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--muted);
+  cursor: pointer;
+  transition: all 0.15s;
+  letter-spacing: 0.3px;
+}
+
+.example-chip:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-dim); }
+
+.examples-label {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--muted);
+  letter-spacing: 1px;
+  margin-bottom: 10px;
+  text-transform: uppercase;
+}
+
+/* ── LOADING ── */
+.loading-state {
+  display: none;
+  padding: 48px;
+  text-align: center;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+  margin-bottom: 32px;
+}
+
+.loading-state.show { display: block; }
+
+.loader {
+  display: flex; align-items: center; justify-content: center;
+  gap: 6px; margin-bottom: 16px;
+}
+
+.loader-dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--accent);
+  animation: pulse 1.2s ease-in-out infinite;
+}
+
+.loader-dot:nth-child(2) { animation-delay: 0.2s; }
+.loader-dot:nth-child(3) { animation-delay: 0.4s; }
+
+@keyframes pulse {
+  0%, 80%, 100% { transform: scale(0.6); opacity: 0.4; }
+  40% { transform: scale(1); opacity: 1; }
+}
+
+.loading-text {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--muted);
+  letter-spacing: 1px;
+}
+
+/* ── RESULT ── */
+.result-section { display: none; margin-bottom: 48px; }
+.result-section.show { display: block; animation: fadeUp 0.4s ease; }
+
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.result-header {
+  display: flex; align-items: center; gap: 10px;
+  margin-bottom: 20px;
+}
+
+.result-badge {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--accent);
+  background: var(--accent-dim);
+  border: 1px solid var(--accent);
+  padding: 4px 10px;
+  border-radius: 4px;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+}
+
+.result-divider { flex: 1; height: 1px; background: var(--border); }
+
+/* summary card */
+.summary-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: 12px;
+  padding: 24px 28px;
+  margin-bottom: 20px;
+}
+
+.summary-label {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--accent);
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  margin-bottom: 10px;
+}
+
+.summary-text {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--text);
+  line-height: 1.5;
+}
+
+/* explanation */
+.explanation-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 24px 28px;
+  margin-bottom: 20px;
+}
+
+.card-label {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--muted);
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  margin-bottom: 14px;
+  display: flex; align-items: center; gap: 8px;
+}
+
+.card-label::after {
+  content: '';
+  flex: 1; height: 1px;
+  background: var(--border);
+}
+
+.explanation-text {
+  font-size: 15px;
+  font-weight: 300;
+  color: #c8c8d8;
+  line-height: 1.85;
+  white-space: pre-wrap;
+}
+
+/* key terms */
+.terms-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.term-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 16px 18px;
+  transition: border-color 0.15s;
+}
+
+.term-card:hover { border-color: var(--border2); }
+
+.term-name {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
+  margin-bottom: 6px;
+}
+
+.term-def {
+  font-size: 13px;
+  font-weight: 300;
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+/* analogy */
+.analogy-card {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 20px 24px;
+  margin-bottom: 20px;
+  display: flex; gap: 16px; align-items: flex-start;
+}
+
+.analogy-icon {
+  font-size: 24px;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.analogy-content { flex: 1; }
+
+.analogy-text {
+  font-size: 14px;
+  font-weight: 400;
+  color: #b0b0c0;
+  line-height: 1.7;
+  font-style: italic;
+}
+
+/* bottom line */
+.bottom-line {
+  background: var(--accent-dim);
+  border: 1px solid var(--accent);
+  border-radius: 10px;
+  padding: 18px 22px;
+  display: flex; gap: 14px; align-items: center;
+}
+
+.bottom-line-label {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--accent);
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.bottom-line-text {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text);
+  line-height: 1.5;
+}
+
+/* reset btn */
+.reset-btn {
+  margin-top: 24px;
+  padding: 10px 22px;
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--muted);
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.reset-btn:hover { border-color: var(--border2); color: var(--text); }
+
+/* ── FOOTER ── */
+footer {
+  border-top: 1px solid var(--border);
+  padding: 24px 0;
+  display: flex; align-items: center; justify-content: space-between;
+  margin-top: 40px;
+}
+
+.footer-text {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--muted);
+  letter-spacing: 0.5px;
+}
+
+.footer-accent { color: var(--accent); }
+
+/* toast */
+.toast-container { position: fixed; bottom: 24px; right: 24px; z-index: 9999; display: flex; flex-direction: column; gap: 8px; }
+.toast {
+  padding: 12px 18px;
+  background: var(--surface2);
+  border: 1px solid var(--border2);
+  border-radius: 8px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text);
+  animation: toastIn 0.2s ease;
+  display: flex; align-items: center; gap: 8px;
+}
+.toast.error { border-color: var(--red); color: var(--red); }
+.toast.success { border-color: var(--accent); }
+@keyframes toastIn { from { transform: translateX(16px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <header>
+    <div class="logo">
+      <div class="logo-icon">{ }</div>
+      <div>
+        <span class="logo-text">decode</span>
+        <span class="logo-version">v1.0</span>
+      </div>
+    </div>
+    <div class="header-tag">// technical jargon → plain english</div>
+  </header>
+
+  <section class="hero">
+    <div class="hero-label">RAG-powered</div>
+    <h1 class="hero-title">Stop Googling.<br><span class="accent">Just Decode.</span></h1>
+    <p class="hero-sub">Paste any API docs, error message, technical spec, or engineering jargon. Get a clear, plain English explanation instantly.</p>
+  </section>
+
+  <!-- EXAMPLES -->
+  <div class="examples-label">// try an example</div>
+  <div class="examples-row" id="examplesRow">
+    <div class="example-chip" onclick="loadExample(0)">API Rate Limit Error</div>
+    <div class="example-chip" onclick="loadExample(1)">Docker Command</div>
+    <div class="example-chip" onclick="loadExample(2)">Git Push Error</div>
+    <div class="example-chip" onclick="loadExample(3)">REST Endpoint</div>
+  </div>
+
+  <!-- INPUT -->
+  <div class="input-section">
+    <div class="input-tabs">
+      <button class="input-tab active" onclick="switchTab('text')">// paste text</button>
+      <button class="input-tab" onclick="switchTab('pdf')">// upload pdf</button>
+    </div>
+
+    <div class="input-panel active" id="panelText">
+      <label class="input-label">technical text</label>
+      <textarea id="textInput" placeholder="Paste your API docs, error message, README, or any technical text here..." oninput="updateCharCount()"></textarea>
+      <input type="text" class="question-input" id="textQuestion" placeholder="Optional: ask a specific question about this text...">
+    </div>
+
+    <div class="input-panel" id="panelPdf">
+      <label class="input-label">pdf document</label>
+      <div class="drop-zone" id="dropZone">
+        <input type="file" id="fileInput" accept=".pdf">
+        <div class="drop-icon">📄</div>
+        <div class="drop-text"><strong>Click to upload</strong> or drag & drop<br>PDF files only — API docs, specs, whitepapers</div>
+        <div class="drop-filename" id="dropFilename"></div>
+      </div>
+      <input type="text" class="question-input" id="pdfQuestion" placeholder="Optional: what specifically do you want to understand?">
+    </div>
+
+    <div class="input-actions">
+      <button class="decode-btn" id="decodeBtn" onclick="decode()">
+        <span>▶</span> decode
+      </button>
+      <span class="char-count" id="charCount">0 chars</span>
+    </div>
+  </div>
+
+  <!-- LOADING -->
+  <div class="loading-state" id="loadingState">
+    <div class="loader">
+      <div class="loader-dot"></div>
+      <div class="loader-dot"></div>
+      <div class="loader-dot"></div>
+    </div>
+    <div class="loading-text">// decoding technical content...</div>
+  </div>
+
+  <!-- RESULT -->
+  <div class="result-section" id="resultSection">
+    <div class="result-header">
+      <div class="result-badge">decoded</div>
+      <div class="result-divider"></div>
+    </div>
+
+    <div class="summary-card">
+      <div class="summary-label">// tldr</div>
+      <div class="summary-text" id="resSummary"></div>
+    </div>
+
+    <div class="explanation-card">
+      <div class="card-label">explanation</div>
+      <div class="explanation-text" id="resExplanation"></div>
+    </div>
+
+    <div id="resTermsWrap">
+      <div class="card-label" style="margin-bottom:12px;font-family:var(--font-mono);font-size:10px;color:var(--muted);letter-spacing:2px;text-transform:uppercase;">key terms</div>
+      <div class="terms-grid" id="resTerms"></div>
+    </div>
+
+    <div class="analogy-card" id="resAnalogyWrap">
+      <div class="analogy-icon">💡</div>
+      <div class="analogy-content">
+        <div class="card-label" style="margin-bottom:8px">think of it like this</div>
+        <div class="analogy-text" id="resAnalogy"></div>
+      </div>
+    </div>
+
+    <div class="bottom-line">
+      <div class="bottom-line-label">bottom line</div>
+      <div class="bottom-line-text" id="resBottomLine"></div>
+    </div>
+
+    <button class="reset-btn" onclick="reset()">← decode something else</button>
+  </div>
+
+  <footer>
+    <div class="footer-text">decode — powered by <span class="footer-accent">Claude AI</span> + RAG</div>
+    <div class="footer-text">// making tech readable</div>
+  </footer>
+</div>
+
+<div class="toast-container" id="toastContainer"></div>
+
+<script>
+let currentTab = 'text';
+let examples = [];
+
+document.addEventListener('DOMContentLoaded', async () => {
+  setupDropZone();
+  try {
+    const res = await fetch('/api/examples');
+    examples = await res.json();
+  } catch {}
+});
+
+function switchTab(tab) {
+  currentTab = tab;
+  document.querySelectorAll('.input-tab').forEach((t, i) => {
+    t.classList.toggle('active', (i === 0 && tab === 'text') || (i === 1 && tab === 'pdf'));
+  });
+  document.getElementById('panelText').classList.toggle('active', tab === 'text');
+  document.getElementById('panelPdf').classList.toggle('active', tab === 'pdf');
+}
+
+function updateCharCount() {
+  const text = document.getElementById('textInput').value;
+  document.getElementById('charCount').textContent = text.length.toLocaleString() + ' chars';
+}
+
+function loadExample(i) {
+  if (!examples[i]) return;
+  switchTab('text');
+  document.getElementById('textInput').value = examples[i].text;
+  updateCharCount();
+  toast('Example loaded: ' + examples[i].label, 'success');
+}
+
+async function decode() {
+  const btn = document.getElementById('decodeBtn');
+  const loading = document.getElementById('loadingState');
+  const result = document.getElementById('resultSection');
+
+  let data;
+
+  if (currentTab === 'text') {
+    const text = document.getElementById('textInput').value.trim();
+    const question = document.getElementById('textQuestion').value.trim();
+    if (!text) { toast('Please paste some technical text first', 'error'); return; }
+
+    btn.disabled = true;
+    loading.classList.add('show');
+    result.classList.remove('show');
+
+    const fd = new FormData();
+    fd.append('text', text);
+    fd.append('question', question);
+
+    try {
+      const res = await fetch('/api/decode/text', { method: 'POST', body: fd });
+      if (!res.ok) { const e = await res.json(); throw new Error(e.detail); }
+      data = await res.json();
+    } catch (e) {
+      toast('Error: ' + e.message, 'error');
+      btn.disabled = false;
+      loading.classList.remove('show');
+      return;
+    }
+
+  } else {
+    const file = document.getElementById('fileInput').files[0];
+    const question = document.getElementById('pdfQuestion').value.trim();
+    if (!file) { toast('Please upload a PDF file first', 'error'); return; }
+
+    btn.disabled = true;
+    loading.classList.add('show');
+    result.classList.remove('show');
+
+    const fd = new FormData();
+    fd.append('file', file);
+    fd.append('question', question);
+
+    try {
+      const res = await fetch('/api/decode/pdf', { method: 'POST', body: fd });
+      if (!res.ok) { const e = await res.json(); throw new Error(e.detail); }
+      data = await res.json();
+    } catch (e) {
+      toast('Error: ' + e.message, 'error');
+      btn.disabled = false;
+      loading.classList.remove('show');
+      return;
+    }
+  }
+
+  loading.classList.remove('show');
+  renderResult(data);
+  btn.disabled = false;
+}
+
+function renderResult(data) {
+  document.getElementById('resSummary').textContent = data.summary || '';
+  document.getElementById('resExplanation').textContent = data.explanation || '';
+
+  const termsWrap = document.getElementById('resTermsWrap');
+  const termsGrid = document.getElementById('resTerms');
+  if (data.key_terms && data.key_terms.length > 0) {
+    termsGrid.innerHTML = data.key_terms.map(t => `
+      <div class="term-card">
+        <div class="term-name">${escHtml(t.term)}</div>
+        <div class="term-def">${escHtml(t.definition)}</div>
+      </div>`).join('');
+    termsWrap.style.display = 'block';
+  } else {
+    termsWrap.style.display = 'none';
+  }
+
+  const analogyWrap = document.getElementById('resAnalogyWrap');
+  if (data.analogy) {
+    document.getElementById('resAnalogy').textContent = data.analogy;
+    analogyWrap.style.display = 'flex';
+  } else {
+    analogyWrap.style.display = 'none';
+  }
+
+  document.getElementById('resBottomLine').textContent = data.bottom_line || '';
+
+  document.getElementById('resultSection').classList.add('show');
+  document.getElementById('resultSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function reset() {
+  document.getElementById('resultSection').classList.remove('show');
+  document.getElementById('textInput').value = '';
+  document.getElementById('textQuestion').value = '';
+  document.getElementById('pdfQuestion').value = '';
+  document.getElementById('fileInput').value = '';
+  document.getElementById('dropFilename').style.display = 'none';
+  updateCharCount();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function setupDropZone() {
+  const dz = document.getElementById('dropZone');
+  const fi = document.getElementById('fileInput');
+  fi.addEventListener('change', () => { if (fi.files[0]) showFile(fi.files[0].name); });
+  dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('dragover'); });
+  dz.addEventListener('dragleave', () => dz.classList.remove('dragover'));
+  dz.addEventListener('drop', e => {
+    e.preventDefault(); dz.classList.remove('dragover');
+    const f = e.dataTransfer.files[0];
+    if (f?.name.endsWith('.pdf')) { fi.files = e.dataTransfer.files; showFile(f.name); }
+  });
+}
+
+function showFile(name) {
+  const el = document.getElementById('dropFilename');
+  el.textContent = '✓ ' + name;
+  el.style.display = 'block';
+}
+
+function toast(msg, type = 'success') {
+  const c = document.getElementById('toastContainer');
+  const el = document.createElement('div');
+  el.className = 'toast ' + type;
+  el.textContent = msg;
+  c.appendChild(el);
+  setTimeout(() => el.remove(), 3500);
+}
+
+function escHtml(s) {
+  return (s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+fastapi
+uvicorn
+anthropic
+python-dotenv
+chromadb
+langchain
+sentence-transformers
+PyPDF2
+pdfplumber
+python-multipart

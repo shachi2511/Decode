@@ -1,0 +1,8 @@
+.env
+.venv/
+__pycache__/
+uploads/
+output/
+*.pyc
+.DS_Store
+chroma_db/
