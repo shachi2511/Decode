@@ -3,7 +3,8 @@ uvicorn
 anthropic
 python-dotenv
 chromadb
-langchain
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch
 sentence-transformers
 PyPDF2
 pdfplumber
