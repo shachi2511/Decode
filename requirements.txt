@@ -8,3 +8,5 @@ sentence-transformers
 PyPDF2
 pdfplumber
 python-multipart
+pytest
+httpx

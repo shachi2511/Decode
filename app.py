@@ -9,8 +9,12 @@ from chromadb.utils import embedding_functions
 import os
 import uuid
 import re
+import io
+import json
+from functools import lru_cache
 from pathlib import Path
 from dotenv import load_dotenv
+from pydantic import BaseModel, ValidationError
 
 load_dotenv()
 
@@ -18,8 +22,22 @@ app = FastAPI(title="Decode API")
 templates = Jinja2Templates(directory="templates")
 
 # ── Anthropic client ──────────────────────────────────────────────────────────
-client = anthropic.Anthropic(api_key=os.getenv("ANTHROPIC_API_KEY"))
 MODEL = "claude-sonnet-4-6"
+
+@lru_cache(maxsize=1)
+def get_client() -> anthropic.Anthropic:
+    # Created on first use, so importing app.py (e.g. in tests) needs no API key.
+    return anthropic.Anthropic(api_key=os.getenv("ANTHROPIC_API_KEY"))
+
+def call_claude(system: str, user: str) -> str:
+    """The single place the app talks to Claude. Tests monkeypatch this."""
+    response = get_client().messages.create(
+        model=MODEL,
+        system=system,
+        messages=[{"role": "user", "content": user}],
+        max_tokens=1500
+    )
+    return response.content[0].text
 
 # ── ChromaDB setup ────────────────────────────────────────────────────────────
 chroma_client = chromadb.Client()
@@ -74,49 +92,62 @@ init_knowledge_base()
 
 # ── PDF extraction ────────────────────────────────────────────────────────────
 def extract_text_from_pdf(file_bytes: bytes) -> str:
+    text = ""
     try:
         import pdfplumber
-        import io
-        text = ""
         with pdfplumber.open(io.BytesIO(file_bytes)) as pdf:
-            for page in pdf.pages:
-                t = page.extract_text()
-                if t:
-                    text += t + "\n"
-        return text.strip()
+            text = "\n".join(page.extract_text() or "" for page in pdf.pages).strip()
     except Exception:
+        pass  # fall through to PyPDF2
+
+    # Fall back to PyPDF2 if pdfplumber failed OR found no text (e.g. odd encodings).
+    if not text:
         try:
             import PyPDF2
-            import io
             reader = PyPDF2.PdfReader(io.BytesIO(file_bytes))
-            text = ""
-            for page in reader.pages:
-                text += page.extract_text() + "\n"
-            return text.strip()
+            text = "\n".join(page.extract_text() or "" for page in reader.pages).strip()
         except Exception as e:
             raise HTTPException(status_code=400, detail=f"Could not extract PDF text: {e}")
+    return text
 
 # ── Text chunking ─────────────────────────────────────────────────────────────
-def chunk_text(text: str, chunk_size: int = 500, overlap: int = 50) -> list[str]:
+# all-MiniLM-L6-v2 only embeds the first 256 word-pieces, so keep chunks ~200 words.
+def chunk_text(text: str, chunk_size: int = 200, overlap: int = 40) -> list[str]:
     words = text.split()
     chunks = []
     for i in range(0, len(words), chunk_size - overlap):
-        chunk = " ".join(words[i:i + chunk_size])
-        if chunk.strip():
-            chunks.append(chunk)
+        chunks.append(" ".join(words[i:i + chunk_size]))
+        if i + chunk_size >= len(words):
+            break  # this chunk reached the end; another would just repeat its tail
     return chunks
 
 # ── RAG retrieval ─────────────────────────────────────────────────────────────
-def retrieve_context(query: str, doc_chunks_ids: list[str] = None, n_results: int = 4) -> str:
-    where = None
-    if doc_chunks_ids:
+def add_document_chunks(chunks: list[str], source: str) -> list[str]:
+    """Store one upload's chunks and return their IDs (used to scope retrieval)."""
+    doc_id = uuid.uuid4().hex[:8]
+    chunk_ids = [f"pdf_{doc_id}_{i}" for i in range(len(chunks))]
+    if chunk_ids:
+        collection.add(
+            documents=chunks,
+            ids=chunk_ids,
+            metadatas=[{"source": source, "chunk_id": cid} for cid in chunk_ids]
+        )
+    return chunk_ids
+
+def retrieve_context(query: str, doc_chunks_ids: list[str] = None, n_results: int = 4,
+                     where: dict = None) -> str:
+    if doc_chunks_ids is not None:
+        if not doc_chunks_ids:
+            return ""  # scoped to an empty upload: never fall back to searching everything
         where = {"chunk_id": {"$in": doc_chunks_ids}}
 
-    results = collection.query(
-        query_texts=[query],
-        n_results=min(n_results, collection.count()),
-        where=where if where else None
-    )
+    # Never ask for more results than there are matching documents.
+    available = len(collection.get(where=where, include=[])["ids"]) if where else collection.count()
+    n = min(n_results, available)
+    if n <= 0:
+        return ""
+
+    results = collection.query(query_texts=[query], n_results=n, where=where)
 
     if not results["documents"] or not results["documents"][0]:
         return ""
@@ -129,6 +160,17 @@ def retrieve_context(query: str, doc_chunks_ids: list[str] = None, n_results: in
     return "\n\n".join(context_parts)
 
 # ── Claude explanation ────────────────────────────────────────────────────────
+class KeyTerm(BaseModel):
+    term: str
+    definition: str
+
+class Explanation(BaseModel):
+    summary: str
+    explanation: str
+    key_terms: list[KeyTerm]
+    analogy: str
+    bottom_line: str
+
 def explain_with_claude(text: str, question: str, context: str) -> dict:
     system_prompt = """You are Decode — an expert at translating complex technical documentation, 
 API docs, error messages, and engineering jargon into crystal-clear plain English.
@@ -162,22 +204,19 @@ User's specific question (if any): {question if question else 'Explain this in p
 
 Respond with valid JSON only."""
 
-    response = client.messages.create(
-        model=MODEL,
-        system=system_prompt,
-        messages=[{"role": "user", "content": user_content}],
-        max_tokens=1500
-    )
+    try:
+        raw = call_claude(system_prompt, user_content).strip()
+    except anthropic.APIError as e:  # includes timeouts and connection errors
+        raise HTTPException(status_code=502, detail="The AI service is unavailable right now. Please try again.") from e
 
-    raw = response.content[0].text.strip()
     # Strip markdown code fences if present
-    raw = re.sub(r"^```json\s*", "", raw)
+    raw = re.sub(r"^```(?:json)?\s*", "", raw)
     raw = re.sub(r"\s*```$", "", raw)
 
-    import json
     try:
-        return json.loads(raw)
-    except Exception:
+        # Validate the shape, then return exactly the 5 expected keys.
+        return Explanation.model_validate(json.loads(raw)).model_dump()
+    except (json.JSONDecodeError, ValidationError):
         return {
             "summary": "Here's what this means",
             "explanation": raw,
@@ -191,8 +230,11 @@ Respond with valid JSON only."""
 async def index(request: Request):
     return templates.TemplateResponse(request, "index.html")
 
+# decode_text / decode_pdf are plain `def` (not async): they call blocking code
+# (Anthropic SDK, ChromaDB), so FastAPI runs them in a threadpool instead of
+# freezing the event loop.
 @app.post("/api/decode/text")
-async def decode_text(
+def decode_text(
     text: str = Form(...),
     question: str = Form(default="")
 ):
@@ -204,41 +246,38 @@ async def decode_text(
     return JSONResponse(result)
 
 @app.post("/api/decode/pdf")
-async def decode_pdf(
+def decode_pdf(
     file: UploadFile = File(...),
     question: str = Form(default="")
 ):
-    if not file.filename.endswith(".pdf"):
+    if not (file.filename or "").lower().endswith(".pdf"):
         raise HTTPException(status_code=400, detail="Only PDF files allowed")
 
-    file_bytes = await file.read()
+    file_bytes = file.file.read()  # sync read, since this route is now plain `def`
     text = extract_text_from_pdf(file_bytes)
 
     if not text.strip():
         raise HTTPException(status_code=400, detail="Could not extract text from PDF")
 
-    # Add PDF chunks to ChromaDB for this session
-    chunks = chunk_text(text)
-    doc_id = str(uuid.uuid4())[:8]
-    chunk_ids = []
+    # Add this upload's chunks to ChromaDB (limit to 20 chunks)
+    chunks = chunk_text(text)[:20]
+    chunk_ids = add_document_chunks(chunks, source=file.filename)
 
-    for i, chunk in enumerate(chunks[:20]):  # limit to 20 chunks
-        cid = f"pdf_{doc_id}_{i}"
-        chunk_ids.append(cid)
-        try:
-            collection.add(
-                documents=[chunk],
-                ids=[cid],
-                metadatas=[{"source": file.filename, "chunk_id": cid}]
-            )
-        except Exception:
-            pass
+    try:
+        query = question or text[:300]
+        # Search ONLY this upload's chunks, plus the built-in glossary, then merge.
+        doc_context = retrieve_context(query, doc_chunks_ids=chunk_ids, n_results=5)
+        glossary_context = retrieve_context(query, where={"source": "knowledge_base"}, n_results=3)
+        context = "\n\n".join(c for c in (doc_context, glossary_context) if c)
 
-    context = retrieve_context(question or text[:300], n_results=5)
-    result = explain_with_claude(text[:3000], question, context)
-    result["source"] = file.filename
-    result["pages_processed"] = len(chunks)
-    return JSONResponse(result)
+        result = explain_with_claude(text[:3000], question, context)
+        result["source"] = file.filename
+        result["chunks_processed"] = len(chunk_ids)
+        return JSONResponse(result)
+    finally:
+        # Remove the upload's chunks so the collection doesn't grow forever.
+        if chunk_ids:
+            collection.delete(ids=chunk_ids)
 
 @app.get("/api/examples")
 async def get_examples():
